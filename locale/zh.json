@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gooftoken UI",
+    "description": "Gooftoken 插件共用的 Web UI 库：统一裁决会话历史的隐藏与重排，渲染原生压缩卡片，并承载输入框上方的底部浮层提示。",
+    "detail": "docs/DETAIL.md"
+  }
+}

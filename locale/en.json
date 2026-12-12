@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gooftoken UI",
+    "description": "Shared Web UI library for Gooftoken plugins: one arbiter for Session-history hiding and re-anchoring, native compaction cards, and the bottom popup message above the composer.",
+    "detail": "docs/DETAIL.md"
+  }
+}

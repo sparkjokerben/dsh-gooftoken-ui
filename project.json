@@ -1,0 +1,20 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "dsh-gooftoken-ui",
+  "projectType": "library",
+  "tags": ["type:ts", "scope:plugin"],
+  "targets": {
+    "test-dist": {
+      "command": "node packages/dsh-gooftoken-ui/scripts/smoke-entry.mjs",
+      "cache": false
+    },
+    "verify": {
+      "dependsOn": ["lint", "test", "test-dist"]
+    }
+  },
+  "release": {
+    "version": {
+      "versionActions": "./tools/release/version-actions.cjs"
+    }
+  }
+}

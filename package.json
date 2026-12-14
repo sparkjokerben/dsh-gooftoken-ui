@@ -1,8 +1,8 @@
 {
   "name": "@gooftoken/dsh-gooftoken-ui",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "DeepSeek Harness plugin: the shared Gooftoken Web UI library — native Session-history adaptation plus the bottom toast.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sparkjokerben/dsh-gooftoken-ui.git"
@@ -11,7 +11,7 @@
   "type": "module",
   "engines": {
     "node": ">=22.21.0",
-    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
   },
   "exports": {
     ".": "./index.js",
@@ -62,7 +62,8 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-api-session-controller",
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer"
       ]
     }
   }

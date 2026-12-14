@@ -80,8 +80,15 @@ for (const locale of ['en', 'zh']) {
     if (typeof meta.description !== 'string' || meta.description.trim() === '') {
       problems.push(`${name}: meta.description must be a non-empty string`)
     }
-    if (meta.detail !== 'docs/DETAIL.md') {
-      problems.push(`${name}: meta.detail must be "docs/DETAIL.md"`)
+    const expectedDetail = locale === 'zh' ? 'docs/DETAIL.zh.md' : 'docs/DETAIL.md'
+    if (meta.detail !== expectedDetail) {
+      problems.push(`${name}: meta.detail must be "${expectedDetail}"`)
+    } else {
+      try {
+        await stat(join(packageDir, meta.detail))
+      } catch {
+        problems.push(`${name}: ${meta.detail} is missing`)
+      }
     }
   } catch (error) {
     problems.push(`${name} is invalid: ${error.message}`)

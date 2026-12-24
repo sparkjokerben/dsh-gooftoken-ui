@@ -1,3 +1,17 @@
+## 0.1.4 (2026-12-24)
+
+### 🚀 Features
+
+- **dsh:** 适配 DSH 0.4.0-alpha.1 并解除兼容上界 ([be37738f8d](https://github.com/sparkjokerben/gooftoken/commit/be37738f8d))
+
+### 🩹 Fixes
+
+- **gooftoken-ui:** 实际历史隐藏已结束压缩的回执 ([f039961012](https://github.com/sparkjokerben/gooftoken/commit/f039961012))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.1.3 (2026-12-17)
 
 ### 🩹 Fixes

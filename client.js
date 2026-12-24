@@ -294,6 +294,25 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** Compaction transaction one lifecycle record belongs to. */
+    function compactionRecordId(event) {
+      if (typeof event.type !== 'string' || event.type.indexOf('compaction/') !== 0) return undefined
+      const data = event.data
+      return data !== null && typeof data === 'object' && typeof data.compactionId === 'string'
+        ? data.compactionId : undefined
+    }
+
+    /** Compaction transactions that reached their end record. */
+    function settledCompactions(events) {
+      const settled = new Set()
+      for (const event of events) {
+        if (event.type !== 'compaction/end') continue
+        const compactionId = compactionRecordId(event)
+        if (compactionId !== undefined) settled.add(compactionId)
+      }
+      return settled
+    }
+
     /** Replacement checkpoint of one compaction: the surface slot the model's summary occupies. */
     function compactionCheckpoint(event) {
       if (event.type !== 'user/message') return undefined
@@ -429,6 +448,12 @@ window.__ModuleLoader__.load({
       }
 
       claimCommandRecords(events, add, compactionCommands)
+
+      // A settled compaction keeps only its checkpoint card; a running one keeps its progress row.
+      const settled = settledCompactions(events)
+      for (const event of events) {
+        if (settled.has(compactionRecordId(event))) add(event)
+      }
 
       // A Turn keeps its chrome while a content row survives; a Turn left with
       // only prompt or replacement records would render as an empty shell.

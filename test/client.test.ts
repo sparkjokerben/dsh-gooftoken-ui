@@ -268,6 +268,53 @@ describe('claim computation', () => {
     const claims = loadModule().__test.computeClaims({ events, fold, turns, isForeign: event => event.seq === 1 })
     expect([...claims]).toEqual([2])
   })
+
+  it('claims a settled compaction and keeps its checkpoint card', () => {
+    const events = [
+      userEvent(1, 'prompt'),
+      assistantEvent(2, 'answer'),
+      { type: 'compaction/start', seq: 3, time: T0 + 3, data: { compactionId: 'c1' } },
+      { type: 'compaction/summary', seq: 4, time: T0 + 4, data: { compactionId: 'c1', summary: [{ type: 'text', text: 'summary' }] } },
+      checkpointEvent(5, 1, 2, [1, 2], 'c1'),
+      { type: 'compaction/end', seq: 6, time: T0 + 6, data: { compactionId: 'c1' } },
+    ]
+    const fold = loadModule().__test.foldSurface(events)
+    const turns = loadModule().__test.attributeTurns(events)
+    const claims = loadModule().__test.computeClaims({ events, fold, turns, isForeign: () => false })
+    expect([...claims].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 6])
+    expect(claims.has(5)).toBe(false)
+  })
+
+  it('leaves a running compaction visible', () => {
+    const events = [
+      userEvent(1, 'prompt'),
+      { type: 'compaction/start', seq: 2, time: T0 + 2, data: { compactionId: 'c1' } },
+      { type: 'compaction/summary', seq: 3, time: T0 + 3, data: { compactionId: 'c1', summary: [{ type: 'text', text: 'summary' }] } },
+    ]
+    const fold = loadModule().__test.foldSurface(events)
+    const turns = loadModule().__test.attributeTurns(events)
+    const claims = loadModule().__test.computeClaims({ events, fold, turns, isForeign: () => false })
+    expect([...claims]).toEqual([])
+  })
+
+  it('claims a settled compaction whose checkpoint a newer one shadowed', () => {
+    const events = [
+      userEvent(1, 'prompt'),
+      { type: 'compaction/start', seq: 2, time: T0 + 2, data: { compactionId: 'c1' } },
+      { type: 'compaction/summary', seq: 3, time: T0 + 3, data: { compactionId: 'c1', summary: [{ type: 'text', text: 'summary' }] } },
+      checkpointEvent(4, 1, 1, [1], 'c1'),
+      { type: 'compaction/end', seq: 5, time: T0 + 5, data: { compactionId: 'c1' } },
+      userEvent(6, 'after'),
+      { type: 'compaction/start', seq: 7, time: T0 + 7, data: { compactionId: 'c2' } },
+      { type: 'compaction/summary', seq: 8, time: T0 + 8, data: { compactionId: 'c2', summary: [{ type: 'text', text: 'summary' }] } },
+      checkpointEvent(9, 4, 6, [4, 6], 'c2'),
+      { type: 'compaction/end', seq: 10, time: T0 + 10, data: { compactionId: 'c2' } },
+    ]
+    const fold = loadModule().__test.foldSurface(events)
+    const turns = loadModule().__test.attributeTurns(events)
+    const claims = loadModule().__test.computeClaims({ events, fold, turns, isForeign: () => false })
+    expect([...claims].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 10])
+  })
 })
 
 describe('compaction cards', () => {

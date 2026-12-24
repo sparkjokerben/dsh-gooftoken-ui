@@ -14,7 +14,7 @@ DSH 的 Conversation 组装器规定同一事件、同一 target 上只能有一
 
 - 开启时若窗口只有压缩后的尾部，按 `headCut` 标记向本地日志翻页，直到最后一个替换区间完整（最多 8 页）；无可隐藏内容且未见压缩时最多翻 3 页。只读本地历史，不调用模型。
 - 被替换的消息、配对的 `tool/call`、斜杠命令回执一并隐藏；某轮不再有可见消息行时，连同工具卡片、轮次头部与停止提示一起隐藏。
-- 当前 surface 上的压缩 checkpoint 生成原生 `compaction` 卡片，锚点取它在 surface 中的槽位，而非日志位置；被后续压缩覆盖的旧 checkpoint 连同手动 `/compact` 回执一起隐藏。
+- 当前 surface 上的压缩 checkpoint 生成原生 `compaction` 卡片，锚点取它在 surface 中的槽位，而非日志位置；被后续压缩覆盖的旧 checkpoint 连同手动 `/compact` 回执一起隐藏。已结束的压缩不再渲染自己的生命周期记录，只留卡片；仍在进行的压缩保留进度行。
 - `append` 来源的重放副本把原件交给认领：实际历史显示副本，默认转录按 mirror 隐藏副本。旧日志里替换型 user 副本没有原生消息行，仍以原件作替身。
 - 恢复的 checkpoint 副本按原生压缩卡片显示，摘要优先取原 checkpoint 的 `compaction/summary`，取不到时从 `<compacted-summary>` 提取。
 - 隐藏计数只统计实际历史认领的已加载被替换消息。

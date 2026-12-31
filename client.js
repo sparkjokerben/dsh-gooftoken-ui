@@ -17,7 +17,7 @@
  *    post final localized text (and optional inline actions); the library owns
  *    markup, timing, tone and dismissal and renders into `shell.overlay`.
  *
- * See docs/DETAIL.md for both contracts.
+ * See the package README for an overview of both surfaces.
  */
 window.__ModuleLoader__.load({
   id: '@gooftoken/dsh-gooftoken-ui',

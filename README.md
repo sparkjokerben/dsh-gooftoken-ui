@@ -1,44 +1,12 @@
-# @gooftoken/dsh-gooftoken-ui
+# Gooftoken UI
 
-Web UI library shared by Gooftoken plugins. It provides two services:
+Gooftoken UI 是 Gooftoken 系列 DeepSeek Harness 插件共用的界面基础，为「倒带」「模型实际历史」等插件提供一致的对话历史显示和底部操作提示。
 
-- **`gooftokenUi.history`** — the single adapter over native session history.
-  Plugins declare effects; the library adapts the transcript, the turn rail, and
-  the compaction cards.
-- **`gooftokenUi.toast`** — the bottom popup above the composer. Producers pass
-  final localized text; the library owns markup, timing, and dismissal.
+## 功能
 
-Installing it alone changes nothing visible: enable it with the plugins that use
-it (`dsh-rewind`, `dsh-actual-history`). It has no Host behavior and no
-configuration.
+- **对话历史适配** 统一处理 Chat 与 Trajectory 中由压缩、回退和实际历史模式产生的显示变化，包括隐藏被替换的消息、整理轮次导轨、显示重放内容与压缩卡片。
+- **底部操作提示** 在输入框上方显示操作结果、提醒和快捷操作，例如倒带完成后的提示与「撤销上次回退」按钮。提示会在稍后自动消失，鼠标悬停或键盘聚焦时暂停计时。
 
-## Interface
+## 使用
 
-```js
-ctx.gooftokenUi.history.setActualHistory(sessionId, enabled, { reveal })
-
-ctx.gooftokenUi.history.setEffects('rewind', sessionId, {
-  hideRanges: [{ start, end, surface: true }],
-  mirrors: [{ copySeq, originalSeq }],
-  markers: [{ id, checkpointSeq, anchorSeq }],
-})
-
-ctx.gooftokenUi.history.hiddenCount(sessionId) // { getSnapshot, subscribe }
-
-ctx.gooftokenUi.toast.show({ tone: 'success', title, body, actions, holdMs })
-ctx.gooftokenUi.toast.dismiss()
-```
-
-Both setters are idempotent and coalesce into one rebuild;
-`setEffects(owner, id, undefined)` clears that owner's effects. Only final
-localized strings cross the boundary, so the library stays locale-free.
-
-Consumers declare the bundle in `dsh.client.inject` and inject `gooftokenUi`.
-Adapter rules and merge order: [docs/DESIGN.md](docs/DESIGN.md).
-
-## Install
-
-Install from **Plugins > Add plugin**, or with `plugin_manager`. The Host half is
-inert; the Web client loads immediately.
-
-Apache-2.0 licensed.
+Gooftoken UI 作为共享组件与相关插件一起使用。启用「倒带」或「模型实际历史」等插件时，请同时启用 Gooftoken UI。

@@ -80,15 +80,8 @@ for (const locale of ['en', 'zh']) {
     if (typeof meta.description !== 'string' || meta.description.trim() === '') {
       problems.push(`${name}: meta.description must be a non-empty string`)
     }
-    const expectedDetail = locale === 'zh' ? 'docs/DETAIL.zh.md' : 'docs/DETAIL.md'
-    if (meta.detail !== expectedDetail) {
-      problems.push(`${name}: meta.detail must be "${expectedDetail}"`)
-    } else {
-      try {
-        await stat(join(packageDir, meta.detail))
-      } catch {
-        problems.push(`${name}: ${meta.detail} is missing`)
-      }
+    if (meta.detail !== undefined) {
+      problems.push(`${name}: meta.detail is not used without a verified feature image`)
     }
   } catch (error) {
     problems.push(`${name} is invalid: ${error.message}`)

@@ -1,6 +1,6 @@
 {
   "name": "@gooftoken/dsh-gooftoken-ui",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "DeepSeek Harness plugin: the shared Gooftoken Web UI library — native Session-history adaptation plus the bottom toast.",
   "license": "Apache-2.0",
   "repository": {
@@ -27,7 +27,6 @@
     "cordis.patch.yml",
     "locale",
     "assets",
-    "docs",
     "README.md",
     "LICENSE"
   ],

@@ -1,3 +1,13 @@
+## 0.1.8 (2027-01-01)
+
+### 🩹 Fixes
+
+- **code:** 保留空 catch 中的忽略说明注释 ([285bcdb9b6](https://github.com/sparkjokerben/gooftoken/commit/285bcdb9b6))
+
+### ❤️ Thank You
+
+- sparkjokerben
+
 ## 0.1.7 (2026-12-31)
 
 This was a version bump only for dsh-gooftoken-ui to align it with other projects, there were no code changes.

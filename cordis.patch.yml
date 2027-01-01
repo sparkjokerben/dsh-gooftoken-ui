@@ -1,4 +1,3 @@
-# dsh bundle patch: inserts this plugin into a profile's layer stack.
 - insert:
     - id: gooftoken-ui
       name: '@gooftoken/dsh-gooftoken-ui'

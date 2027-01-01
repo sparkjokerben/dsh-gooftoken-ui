@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-/**
- * Structural smoke check of the published bundle: manifest, inert Host entry,
- * client bundle, locales, and icon. client.js runs inside the Web host's
- * __ModuleLoader__, so it is only checked structurally.
- */
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

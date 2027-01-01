@@ -23,7 +23,6 @@ function flush() {
   return new Promise(resolve => setTimeout(resolve, 0))
 }
 
-/** One appended user message event. */
 function userEvent(seq, text, source = { kind: 'user' }) {
   return {
     type: 'user/message',
@@ -34,7 +33,6 @@ function userEvent(seq, text, source = { kind: 'user' }) {
   }
 }
 
-/** One appended assistant message event. */
 function assistantEvent(seq, text, turn = 1, step = 1) {
   return {
     type: 'assistant/message',
@@ -53,7 +51,6 @@ function assistantEvent(seq, text, turn = 1, step = 1) {
   }
 }
 
-/** One appended tool result event. */
 function toolResultEvent(seq, callId, turn = 1, step = 1) {
   return {
     type: 'tool/result',
@@ -68,7 +65,6 @@ function toolResultEvent(seq, callId, turn = 1, step = 1) {
   }
 }
 
-/** One compaction checkpoint user message replacing an inclusive surface span. */
 function checkpointEvent(seq, startSeq, endSeq, shadowed, compactionId = 'compaction-1', commandId) {
   return {
     type: 'user/message',
@@ -89,7 +85,6 @@ function checkpointEvent(seq, startSeq, endSeq, shadowed, compactionId = 'compac
   }
 }
 
-/** Event sequence with two compacted turns and one retained turn. */
 function compactionLog() {
   return [
     { type: 'turn/start', seq: 0, time: T0, data: { turn: 1 } },
@@ -108,7 +103,6 @@ function compactionLog() {
   ]
 }
 
-/** Fake Session event feed shared with the native window shape. */
 function createSession(id, entries, outline = []) {
   let windowEntries = entries.map(event => ({ type: 'event', event }))
   let hasMore = false
@@ -145,7 +139,6 @@ function createSession(id, entries, outline = []) {
   }
 }
 
-/** Fake conversation registry with foreign Definitions and the live route table. */
 function createRegistry() {
   const definitions = new Map()
   return {
@@ -754,15 +747,12 @@ describe('history service', () => {
     await flush()
     expect(matchOf(h, 12)).toMatchObject({ id: 'mark:compaction:12', exclusive: true })
     expect(matchOf(h, 13)).toBeNull()
-    // The first exchange stays in the synthetic step so the native Chat renders it.
     expect(matchOf(h, 16)).toBeNull()
     expect(matchOf(h, 17)).toBeNull()
-    // The second exchange moves to its originals instead of staying collapsed.
     expect(matchOf(h, 18)).toMatchObject({ id: 'hidden:18' })
     expect(matchOf(h, 19)).toMatchObject({ id: 'hidden:19' })
     expect(matchOf(h, 5)).toBeNull()
     expect(matchOf(h, 6)).toBeNull()
-    // The kept exchange's originals stay hidden so it renders once.
     expect(matchOf(h, 1)).toMatchObject({ id: 'hidden:1' })
     expect(matchOf(h, 2)).toMatchObject({ id: 'hidden:2' })
   })
@@ -891,7 +881,6 @@ describe('history service', () => {
     expect(face.getSnapshot().map(entry => entry.turn)).toEqual([1, 3])
     h.service.history.setActualHistory(SESSION, true)
     await flush()
-    // Turn 1 is fully shadowed; turn 3 survives.
     expect(face.getSnapshot().map(entry => entry.turn)).toEqual([3])
     h.service.history.setActualHistory(SESSION, false)
     await flush()
@@ -1093,13 +1082,11 @@ describe('toast service', () => {
   })
 })
 
-/** Minimal React surface; only the toast component reads it at render time. */
 const reactStub = {
   createElement: (type, props, ...children) => ({ type, props, children }),
   useSyncExternalStore: (subscribe, getSnapshot) => getSnapshot(),
 }
 
-/** Load the module definition with the fake React runtime. */
 function loadModule() {
   return factory(() => reactStub)
 }

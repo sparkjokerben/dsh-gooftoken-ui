@@ -1,24 +1,3 @@
-/**
- * Browser half of @gooftoken/dsh-gooftoken-ui: the shared Web UI library.
- *
- * It owns two surfaces:
- *
- * 1. `history` — the single owner of exclusive Conversation claims that hide,
- *    reveal or re-anchor Session history, including the Chat turn rail.
- *    Companion plugins only declare what history means for a Session:
- *    actual-history mode, spans a rewind hid, replay copies, and plugin-owned
- *    compaction markers. The service adapts that intent to the native surface:
- *    it folds `surfaceOp`, attributes turns, chooses the events the native
- *    Definitions must not render, builds the native compaction card, and
- *    filters the `turnOutline` projection. Nothing is rendered for history:
- *    marker nodes use the native `compaction` renderer.
- *
- * 2. `toast` — the shared bottom popup message above the composer. Producers
- *    post final localized text (and optional inline actions); the library owns
- *    markup, timing, tone and dismissal and renders into `shell.overlay`.
- *
- * See the package README for an overview of both surfaces.
- */
 window.__ModuleLoader__.load({
   id: '@gooftoken/dsh-gooftoken-ui',
   factory(require) {
@@ -29,7 +8,6 @@ window.__ModuleLoader__.load({
     const RETRY_DELAY_MS = 300
     const MAX_RETRIES = 20
 
-    /** Message source of a user/developer surface event. */
     function messageSource(event) {
       const data = event && event.data
       if (data === undefined || data === null) return undefined
@@ -37,7 +15,6 @@ window.__ModuleLoader__.load({
       return data.source
     }
 
-    /** Seqs encoded in a replay copy's id chain, immediate original first. */
     function replayChainSeqs(event) {
       if (event === undefined || event === null || !event.data) return []
       const id = event.type === 'user/message'
@@ -57,11 +34,6 @@ window.__ModuleLoader__.load({
       return seqs
     }
 
-    /**
-     * Deepest loaded event a replay copy's id chain restores. Nested replays
-     * copy earlier copies, and a paged window may not hold the ultimate
-     * original; the deepest loaded event still renders the same content.
-     */
     function replayLoadedSource(event, bySeq) {
       let source
       for (const seq of replayChainSeqs(event)) {
@@ -71,14 +43,11 @@ window.__ModuleLoader__.load({
       return source
     }
 
-    /** Native turn:step key of the event a copy's chain restores. */
     function replayLogicalKey(event, bySeq, positions, turnOf) {
       const source = replayLoadedSource(event, bySeq)
       if (source === undefined) return undefined
       const position = positions.get(source.seq)
       if (position !== undefined) return position
-      // Older logs may not write step events; the enclosing turn still groups
-      // a restored prompt with its reply.
       const turn = turnOf === undefined ? undefined : turnOf.get(source.seq)
       if (turn !== undefined) return `${turn}:0`
       if (source.type === 'assistant/message' && source.data !== null && typeof source.data === 'object'
@@ -88,19 +57,12 @@ window.__ModuleLoader__.load({
       return undefined
     }
 
-    /**
-     * Whether another owner has a better claim on this event: the host questions
-     * UI owns question replies, and the live registry is asked for every other
-     * exclusive claim. This service's own Definition is skipped through its kind
-     * prefix, so the probe never re-enters itself.
-     */
     function isForeignEvent(event, target, probe) {
       const source = messageSource(event)
       if (source !== undefined && source !== null && source.kind === 'user-question-reply') return true
       return probe.check(event, target)
     }
 
-    /** Surface rows actual history must keep visible when a mirror copy is hidden. */
     function isShowableSurface(event) {
       if (event === undefined || event === null || typeof event !== 'object') return false
       if (event.type === 'user/message' || event.type === 'assistant/message' || event.type === 'tool/result') return true
@@ -109,14 +71,6 @@ window.__ModuleLoader__.load({
       return Boolean(message && Array.isArray(message.content) && message.content.length > 0)
     }
 
-    /**
-     * Fold the surface operations of one loaded window.
-     * A replacement is applied by its seq range: when the window head cuts the
-     * replaced span, every loaded surface node inside that span is still
-     * shadowed and the replacement node is inserted at the window head, so a
-     * paged transcript resolves the same spans as a fully loaded one.
-     * @param events - durable Session events in ascending seq order.
-     */
     function foldSurface(events) {
       const surface = []
       const shadowed = []
@@ -137,12 +91,8 @@ window.__ModuleLoader__.load({
           unresolved.push(event.seq)
           continue
         }
-        // A start node cut by the window head places the replacement first.
         const start = surface.findIndex(candidate => candidate.seq === startSeq)
         const from = start < 0 ? 0 : start
-        // The end node is loaded whenever the checkpoint is: its seq always
-        // precedes the checkpoint's own seq. A missing end means the span is
-        // entirely before the loaded window, so only the head position applies.
         let to = from
         for (let index = from; index < surface.length; index += 1) {
           if (surface[index].seq !== endSeq) continue
@@ -158,7 +108,6 @@ window.__ModuleLoader__.load({
       return { surface, shadowed, unresolved, headCut }
     }
 
-    /** Group durable events by their enclosing turn; an open tail stays unclosed. */
     function attributeTurns(events) {
       const turns = []
       let current = null
@@ -179,25 +128,20 @@ window.__ModuleLoader__.load({
       return turns
     }
 
-    /** Append-origin non-prompt messages are the transcript rows actual history hides. */
     function isClaimableSurface(event) {
       return event.surfaceOp === 'append' && event.type !== 'system/message'
     }
 
-    /** Surface rows that render transcript content. */
     const CONTENT_SURFACE_TYPES = new Set([
       'user/message', 'developer/message', 'assistant/message', 'tool/result',
     ])
 
-    /** Turn-scoped events whose only readers are per-turn renderers. */
     const TURN_CLAIM_TYPES = new Set([
       'turn/start', 'turn/end', 'step/start', 'step/end', 'llm/retry', 'llm/retry-started', 'tool/call',
     ])
 
-    /** Slash commands whose receipts are transcript chrome rather than context. */
     const RETAINED_COMMANDS = new Set(['compact'])
 
-    /** Whether one event is a compaction lifecycle record or its checkpoint. */
     function isCompactionRecord(event) {
       if (!event) return false
       if (typeof event.type === 'string' && event.type.indexOf('compaction/') === 0) return true
@@ -205,12 +149,10 @@ window.__ModuleLoader__.load({
         && event.data.source.kind === 'compact-checkpoint'
     }
 
-    /** Preamble the host writes on the replay copy of a compaction checkpoint. */
     const CHECKPOINT_PREAMBLE = 'This is an automatically generated checkpoint'
     const SUMMARY_OPEN = '<compacted-summary>'
     const SUMMARY_CLOSE = '</compacted-summary>'
 
-    /** Whether one appended replay copy restores a compaction checkpoint. */
     function isCheckpointCopy(event) {
       if (!event || event.type !== 'user/message' || !event.data) return false
       if (event.surfaceOp !== 'append') return false
@@ -222,7 +164,6 @@ window.__ModuleLoader__.load({
         && first.text.startsWith(CHECKPOINT_PREAMBLE))
     }
 
-    /** The checkpoint summary embedded in one copied checkpoint message. */
     function checkpointCopySummary(event) {
       const content = event.data !== null && typeof event.data === 'object' && Array.isArray(event.data.content)
         ? event.data.content : []
@@ -236,7 +177,6 @@ window.__ModuleLoader__.load({
       return body === '' ? null : body
     }
 
-    /** Card facts for one copied checkpoint: prefer the original summary event. */
     function checkpointCopyFacts(event, original, summaries) {
       const source = original === undefined || original.data === null || typeof original.data !== 'object'
         ? undefined : original.data.source
@@ -254,13 +194,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Question replies are exclusively claimed by the host's questions UI. */
     function isQuestionReply(event) {
       const source = messageSource(event)
       return source !== undefined && source !== null && source.kind === 'user-question-reply'
     }
 
-    /** Whether one seq falls inside a set of normalized spans. */
     function insideRanges(ranges, seq, surfaceOnly = false) {
       for (const range of ranges || []) {
         if (surfaceOnly && range.surface !== true) continue
@@ -269,7 +207,6 @@ window.__ModuleLoader__.load({
       return false
     }
 
-    /** Claim the receipts of every slash command that is not context. */
     function claimCommandRecords(events, add, compactionCommands) {
       const names = new Map()
       for (const event of events) {
@@ -285,7 +222,6 @@ window.__ModuleLoader__.load({
         const name = names.get(data.commandId)
         if (typeof name !== 'string') continue
         if (name === 'compact') {
-          // A compaction keeps its receipt only while it has no loaded checkpoint to show.
           if (compactionCommands.has(data.commandId)) add(event)
           continue
         }
@@ -294,7 +230,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Compaction transaction one lifecycle record belongs to. */
     function compactionRecordId(event) {
       if (typeof event.type !== 'string' || event.type.indexOf('compaction/') !== 0) return undefined
       const data = event.data
@@ -302,7 +237,6 @@ window.__ModuleLoader__.load({
         ? data.compactionId : undefined
     }
 
-    /** Compaction transactions that reached their end record. */
     function settledCompactions(events) {
       const settled = new Set()
       for (const event of events) {
@@ -313,7 +247,6 @@ window.__ModuleLoader__.load({
       return settled
     }
 
-    /** Replacement checkpoint of one compaction: the surface slot the model's summary occupies. */
     function compactionCheckpoint(event) {
       if (event.type !== 'user/message') return undefined
       const op = event.surfaceOp
@@ -327,7 +260,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Summary facts the native card displays, read from the compaction transaction. */
     function compactionSummaryOf(summary) {
       const data = summary === undefined || summary.data === null || typeof summary.data !== 'object'
         ? {} : summary.data
@@ -345,13 +277,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /**
-     * Cards for the compaction checkpoints of one loaded window, positioned at
-     * the surface slot the summary occupies. The native card anchors at the
-     * checkpoint's log seq, which is the end of the log when the compaction
-     * ran; in actual history that would place the summary after the messages
-     * the model sees after it.
-     */
     function compactionCardsOf(events, fold) {
       const summaries = new Map()
       const records = new Map()
@@ -366,8 +291,6 @@ window.__ModuleLoader__.load({
       }
       const checkpoints = new Set(records.keys())
       const cards = new Map()
-      // Cards sit where the model reads the summary: right after the previous
-      // surface node, never at the checkpoint's own (later) log position.
       let previousCardAnchor
       for (let index = 0; index < fold.surface.length; index += 1) {
         const node = fold.surface[index]
@@ -393,12 +316,6 @@ window.__ModuleLoader__.load({
       return { checkpoints, cards }
     }
 
-    /**
-     * Claim every event actual history must not render.
-     * @param input - durable events, the surface fold, turns, the foreign-claim predicate,
-     * and the compaction commands whose checkpoint owns the re-anchored card.
-     * @returns claimed event seqs.
-     */
     function computeClaims({
       events, fold, turns, isForeign, represented = new Set(), compactionCommands = new Set(),
     }) {
@@ -431,8 +348,6 @@ window.__ModuleLoader__.load({
 
       for (const event of events) {
         if (shadowed.has(event.seq)) {
-          // A shadowed compaction checkpoint no longer sits on the surface; its
-          // native/manual card would otherwise stay at its old log position.
           if (isClaimableSurface(event) || compactionCheckpoint(event) !== undefined) add(event)
           continue
         }
@@ -449,14 +364,11 @@ window.__ModuleLoader__.load({
 
       claimCommandRecords(events, add, compactionCommands)
 
-      // A settled compaction keeps only its checkpoint card; a running one keeps its progress row.
       const settled = settledCompactions(events)
       for (const event of events) {
         if (settled.has(compactionRecordId(event))) add(event)
       }
 
-      // A Turn keeps its chrome while a content row survives; a Turn left with
-      // only prompt or replacement records would render as an empty shell.
       for (const turn of turns) {
         if (turn.endSeq === null) continue
         let visible = 0
@@ -480,7 +392,6 @@ window.__ModuleLoader__.load({
       return claims
     }
 
-    /** Stable signature of one Session's computed claim state; empty when nothing is claimed. */
     function signatureOf(record) {
       const empty = TARGETS.every(target => record.claims.get(target).size === 0)
         && record.mirrors.size === 0 && record.show.size === 0
@@ -505,7 +416,6 @@ window.__ModuleLoader__.load({
       return parts.join('#')
     }
 
-    /** No-claim state, so an inactive record keeps stable empty maps. */
     function emptyClaims() {
       const claims = new Map()
       for (const target of TARGETS) claims.set(target, new Set())
@@ -526,7 +436,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Normalize one producer's semantic effects; invalid entries are ignored. */
     function normalizeEffects(effects) {
       const normalized = { hideRanges: [], mirrors: [], markers: [] }
       if (effects === undefined || effects === null) return normalized
@@ -563,7 +472,6 @@ window.__ModuleLoader__.load({
       return normalized
     }
 
-    /** Build the native compaction node one marker describes. */
     function buildCompactionNode(marker, context) {
       return {
         key: context.key,
@@ -585,10 +493,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /**
-     * Ask the live Definition registry whether another plugin exclusively
-     * claims one event on the same target, so two claims never collide.
-     */
     function createForeignProbe(ctx) {
       const conversation = ctx.uiConversation
       const registry = conversation && conversation.events
@@ -630,12 +534,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /**
-     * Build the shared history service over the live Session and Conversation
-     * registries. Producers only call `setActualHistory` / `setEffects`.
-     * @param ctx - browser root context.
-     * @returns the `gooftokenUi` service.
-     */
     function createService(ctx) {
       const probe = createForeignProbe(ctx)
       const state = {
@@ -643,17 +541,13 @@ window.__ModuleLoader__.load({
         eventSessions: new WeakMap(),
         disposed: false,
       }
-      /** @type {WeakMap<object, {getSnapshot: Function, subscribe: Function}>} */
       const railFaces = new WeakMap()
-      /** @type {WeakMap<object, {getSnapshot: Function, subscribe: Function}>} */
       const statsFaces = new WeakMap()
       const decoratedStores = new WeakSet()
-      /** @type {Array<() => void>} */
       const restorers = []
       let railListeners = new Set()
       let railVersion = 0
       let railQueued = false
-      /** @type {Array<() => void>} */
       let disposers = []
       let installedSignature = ''
       let queued = false
@@ -661,7 +555,6 @@ window.__ModuleLoader__.load({
       let retryTimer = undefined
       let retries = 0
 
-      /** The record's merged semantic effects, owner order preserving the latest write. */
       const mergedEffects = (record) => {
         const ranges = []
         const mirrors = new Map()
@@ -674,7 +567,6 @@ window.__ModuleLoader__.load({
         return { ranges, mirrors, markers }
       }
 
-      /** Turn-start seqs actual history claimed, plus rewind surface spans. */
       const railHidesOf = (record, ahClaims, ranges) => {
         const hidden = new Set()
         const turnStarts = new Set()
@@ -691,7 +583,6 @@ window.__ModuleLoader__.load({
         return hidden
       }
 
-      /** Recompute one Session's native claim state from its window and producer effects. */
       const recompute = (record) => {
         const empty = emptyComputed()
         if (record.binding === undefined) {
@@ -722,9 +613,6 @@ window.__ModuleLoader__.load({
         let sourceCut = false
         let ahClaims
 
-        // Rewind's canonical spans: hide every loaded event inside them. A plain
-        // span keeps compaction lifecycle records native; only a surface span
-        // hides them too.
         for (const range of merged.ranges) {
           for (const event of events) {
             if (event.seq < range.start || event.seq > range.end) continue
@@ -763,17 +651,9 @@ window.__ModuleLoader__.load({
             surface.add(node.seq)
             const original = mirrors.get(node.seq)
             if (original === undefined || !bySeq.has(original)) continue
-            // The native Chat renders an append-origin row for the original, so a
-            // user copy keeps its original as the visible row. Any other copy
-            // renders itself; its original is claimed instead.
             const copy = bySeq.get(node.seq)
-            // A replacement-origin user copy has no row the native Chat can
-            // render, so its original stays visible (legacy replay logs).
             if (copy.surfaceOp !== 'append' && copy.type === 'user/message'
               && !surfaceSeqs.has(original)) represented.add(original)
-            // Legacy append copies rewrote every user source to `user`, which
-            // would render injected context as empty user bubbles; keep the
-            // original row, whose source still names the context producer.
             if (copy.surfaceOp === 'append' && copy.type === 'user/message'
               && !isCheckpointCopy(copy)) {
               const originalEvent = bySeq.get(original)
@@ -788,17 +668,10 @@ window.__ModuleLoader__.load({
           for (const copySeq of mirrors.keys()) {
             if (surface.has(copySeq)) copies.add(copySeq)
           }
-          // A copy whose original is represented stays hidden; every other copy
-          // renders in place of the replaced original so the model order holds.
           for (const copySeq of copies) {
             if (represented.has(mirrors.get(copySeq))) surface.delete(copySeq)
           }
 
-          // Legacy replay envelopes put every copy in one synthetic step.
-          // The native Chat keys one Assistant node per turn:step, so copies
-          // that ultimately restore different turns collapse into the last
-          // one. Show the represented originals for such envelopes instead;
-          // new envelopes use one step per restored turn and never enter here.
           const positions = new Map()
           const turnOf = new Map()
           let openTurn
@@ -844,10 +717,6 @@ window.__ModuleLoader__.load({
             collapsedTurns.add(Number(key.split(':')[0]))
           }
           if (collapsedSteps.size > 0) {
-            // A checkpoint copy takes its own model position as the native
-            // compaction card. Its turn still needs the collapse fix, so keep
-            // the first restored exchange in place and move every later one
-            // back to its original rows.
             const checkpointTurns = new Set()
             for (const seq of surface) {
               if (!isCheckpointCopy(bySeq.get(seq))) continue
@@ -862,14 +731,9 @@ window.__ModuleLoader__.load({
               const source = replayLoadedSource(copy, bySeq)
               if (source === undefined || source === copy) continue
               represented.add(source.seq)
-              // A deepest loaded source can itself be a replay copy; surface
-              // membership keeps the mirror rule from hiding it below.
               surface.add(source.seq)
               surface.delete(seq)
             }
-            // Mixed turns: the native Chat renders only the last Assistant of
-            // one turn:step. Keep the first restored exchange visible there and
-            // show the later exchanges at their original rows instead.
             for (const stepKey of collapsedSteps) {
               const turn = Number(stepKey.split(':')[0])
               if (!checkpointTurns.has(turn)) continue
@@ -897,8 +761,6 @@ window.__ModuleLoader__.load({
                   const copy = bySeq.get(seq)
                   const source = copy === undefined ? undefined : replayLoadedSource(copy, bySeq)
                   if (source === undefined || source === copy) {
-                    // A paged window may start after the rows this copy
-                    // restores; leave it for the source page to resolve.
                     if (copy !== undefined) sourceCut = true
                     continue
                   }
@@ -910,9 +772,6 @@ window.__ModuleLoader__.load({
             }
           }
 
-          // A collapsed legacy envelope can only be represented from events
-          // that are still loaded; a paged window may start after the copies'
-          // sources. Flag a source cut so the session pages older history in.
           const assistantSteps = new Map()
           for (const seq of surface) {
             const event = bySeq.get(seq)
@@ -933,8 +792,6 @@ window.__ModuleLoader__.load({
             if (sourceCut) break
           }
 
-          // A restored compaction checkpoint is a surface message the model
-          // reads; render it as the native card instead of a raw user bubble.
           const summaries = new Map()
           for (const event of events) {
             if (event.type !== 'compaction/summary') continue
@@ -956,8 +813,6 @@ window.__ModuleLoader__.load({
               summaryEventSeq: facts.summaryEventSeq,
               itemCount: facts.itemCount,
               tokenCount: facts.tokenCount,
-              // Chat renders the card; the Trajectory view has request-based
-              // compaction sections, so it hides the copied checkpoint text.
               copy: true,
             })
           }
@@ -977,8 +832,6 @@ window.__ModuleLoader__.load({
           }
           for (const seq of surface) show.add(seq)
 
-          // A producer's explicit marker for the same checkpoint replaces
-          // the surface-slot card below.
           for (const [seq, card] of compaction.cards) {
             markers.set(seq, {
               id: `compaction:${seq}`,
@@ -993,9 +846,6 @@ window.__ModuleLoader__.load({
           }
         }
 
-        // Producer-owned markers: explicit compaction cards keep their own
-        // semantic anchor and outrank the computed surface-slot card. The card
-        // facts stay native data this adapter reads from the log.
         if (merged.markers.size > 0) {
           const summaries = new Map()
           for (const event of events) {
@@ -1021,7 +871,6 @@ window.__ModuleLoader__.load({
             })
           }
         }
-        // A checkpoint a hide already removed must not render a card either.
         for (const seq of [...markers.keys()]) {
           if (claims.get('chat').has(seq)) markers.delete(seq)
         }
@@ -1041,7 +890,6 @@ window.__ModuleLoader__.load({
         record.signature = signatureOf(record)
       }
 
-      /** Page older history until every collapsed copy's source is loaded. */
       function maybeRevealSources(record) {
         if (state.disposed || !record.actualHistory || !record.sourceCut || record.sourceBusy) return
         if (record.historyRevealBusy) return
@@ -1068,7 +916,6 @@ window.__ModuleLoader__.load({
         })()
       }
 
-      /** Coalesce rail consumers into one notification. */
       const bumpRail = () => {
         railVersion += 1
         if (railQueued) return
@@ -1085,12 +932,6 @@ window.__ModuleLoader__.load({
         })
       }
 
-      /**
-       * Filter one Session's whole-log outline; keep the input array when nothing hides.
-       * @param sessionId - Session owning the outline.
-       * @param entries - raw projection value.
-       * @returns visible entries.
-       */
       function filterTurnOutline(sessionId, entries) {
         if (!Array.isArray(entries)) return entries
         const record = state.sessions.get(sessionId)
@@ -1107,7 +948,6 @@ window.__ModuleLoader__.load({
         return kept === undefined ? entries : kept
       }
 
-      /** Wrap one projection face with Turn filtering and rail notifications. */
       function railFaceOf(sessionId, face) {
         let wrapped = railFaces.get(face)
         if (wrapped !== undefined) return wrapped
@@ -1136,7 +976,6 @@ window.__ModuleLoader__.load({
         return wrapped
       }
 
-      /** Wrap one sessionStats projection face so internal replay turns do not count. */
       function statsFaceOf(binding, face) {
         let wrapped = statsFaces.get(face)
         if (wrapped !== undefined) return wrapped
@@ -1177,7 +1016,6 @@ window.__ModuleLoader__.load({
         return wrapped
       }
 
-      /** Decorate one Session binding's projection seat once. */
       function decorateBinding(binding) {
         if (binding === undefined || binding === null) return
         const projections = binding.session !== undefined && binding.session !== null
@@ -1199,7 +1037,6 @@ window.__ModuleLoader__.load({
         })
       }
 
-      /** Decorate bindings returned by the Session seat, and those already live. */
       function installSessions() {
         const sessions = ctx.sessions
         if (sessions === undefined || sessions === null || typeof sessions.binding !== 'function') return
@@ -1232,7 +1069,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** Install the one Definition per target from the current computed state. */
       function install() {
         for (const dispose of disposers.splice(0)) {
           try {
@@ -1245,7 +1081,6 @@ window.__ModuleLoader__.load({
         for (const target of TARGETS) disposers.push(ctx.uiConversation.events.register(definitionOf(target)))
       }
 
-      /** One Definition claims this service's computed decisions for one target. */
       function definitionOf(target) {
         const winners = new WeakMap()
         const failed = new Set()
@@ -1306,7 +1141,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** Force one Definition reinstall when the computed state changed. */
       const scheduleInstall = () => {
         if (queued || state.disposed) return
         queued = true
@@ -1356,7 +1190,6 @@ window.__ModuleLoader__.load({
         scheduleInstall()
       }
 
-      /** Only a retained Session renders the toggle, so only it needs a binding retry. */
       const isRetained = (summary) => Boolean(summary && summary.retainedBy
         && Object.values(summary.retainedBy).some(count => count > 0))
 
@@ -1434,12 +1267,6 @@ window.__ModuleLoader__.load({
         scheduleInstall()
       }
 
-      /**
-       * Load the current surface boundary when a user turns actual history on
-       * while only the post-compaction tail is loaded. Without this page the
-       * loaded window is already actual history and the toggle has nothing to
-       * switch; one or two older pages usually expose the last checkpoint.
-       */
       const revealBoundary = (record) => {
         if (state.disposed || record.historyRevealBusy) return
         if (record.hidden > 0 && !record.headCut) return
@@ -1472,11 +1299,6 @@ window.__ModuleLoader__.load({
       }
 
       const service = {
-        /**
-         * Declare whether one Session shows the history the model actually sees.
-         * @param sessionId - Session identity.
-         * @param enabled - whether actual history is active.
-         */
         setActualHistory(sessionId, enabled, options) {
           if (state.disposed) return
           if (typeof sessionId !== 'string' || sessionId === '') {
@@ -1491,13 +1313,6 @@ window.__ModuleLoader__.load({
             revealBoundary(record)
           }
         },
-        /**
-         * Replace one producer's semantic history effects for one Session.
-         * `undefined` clears them.
-         * @param owner - diagnostic producer name.
-         * @param sessionId - Session identity.
-         * @param effects - hide ranges, mirror copies and compaction markers.
-         */
         setEffects(owner, sessionId, effects) {
           if (state.disposed) return
           if (typeof owner !== 'string' || owner === '') {
@@ -1515,11 +1330,6 @@ window.__ModuleLoader__.load({
           }
           changed(record)
         },
-        /**
-         * Live number of loaded shadowed rows actual history currently hides.
-         * @param sessionId - Session identity.
-         * @returns identity-stable observable number.
-         */
         hiddenCount(sessionId) {
           return recordOf(sessionId).hiddenStore
         },
@@ -1556,7 +1366,6 @@ window.__ModuleLoader__.load({
       return service
     }
 
-    /** Minimal observable store used for the live hidden count. */
     function createStore(initial) {
       let value = initial
       const listeners = new Set()
@@ -1574,18 +1383,10 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Visible time of one library toast before its fade-out starts. */
     const TOAST_HOLD_MS = 4500
-    /** Errors stay up longer. */
     const TOAST_ERROR_HOLD_MS = 7000
-    /** Fade-out animation length; the store unmounts after it. */
     const TOAST_FADE_MS = 1000
 
-    /**
-     * The library's single bottom toast. A later show replaces the current one.
-     * Producers pass final localized text; timing and markup stay here. Hovering
-     * the card freezes the countdown through pause()/resume().
-     */
     function createToastStore() {
       let current = null
       let seq = 0
@@ -1625,10 +1426,6 @@ window.__ModuleLoader__.load({
           return () => { listeners.delete(listener) }
         },
         getSnapshot: () => current,
-        /**
-         * Post one toast.
-         * @param spec - `{ tone?, title, body?, actions?, holdMs? }`.
-         */
         show(spec) {
           if (spec === null || typeof spec !== 'object') return
           const tone = spec.tone === 'error' || spec.tone === 'success' ? spec.tone : 'neutral'
@@ -1650,13 +1447,11 @@ window.__ModuleLoader__.load({
           }
           publish()
           schedule(holdMs + TOAST_FADE_MS)
-          // A replacement shown under a held pointer stays paused too.
           if (held) {
             clearTimer()
             remaining = Math.max(0, deadline - Date.now())
           }
         },
-        /** Freeze the countdown while the pointer or focus is on the toast. */
         pause() {
           if (held) return
           held = true
@@ -1664,7 +1459,6 @@ window.__ModuleLoader__.load({
           clearTimer()
           remaining = Math.max(0, deadline - Date.now())
         },
-        /** Resume the frozen countdown from the remaining time. */
         resume() {
           if (!held) return
           held = false
@@ -1689,7 +1483,6 @@ window.__ModuleLoader__.load({
       '@media (prefers-reduced-motion: reduce){.gooftoken-toast{animation:gooftoken-toast-out 1s ease var(--gooftoken-toast-hold,4.5s) forwards}}',
     ].join('')
 
-    /** Bottom transient message above the composer, styled with theme tokens. */
     function GooftokenToast(props) {
       const toast = React.useSyncExternalStore(props.toast.subscribe, props.toast.getSnapshot, props.toast.getSnapshot)
       if (toast === null) return null
@@ -1707,11 +1500,6 @@ window.__ModuleLoader__.load({
           h('path', { d: 'M12 7.5v5.5', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }),
           h('circle', { cx: 12, cy: 16.6, r: 1.1, fill: 'currentColor' }))
           : null
-      /**
-       * Keep the toast alive while the pointer or keyboard focus is on it. The
-       * card gets pointer enter/leave and focus/blur independently, so a counter
-       * holds it until both are gone; the CSS fade pauses at the same time.
-       */
       const hold = (event, active) => {
         const card = event === null || event === undefined ? undefined : event.currentTarget
         if (card === null || card === undefined) return
@@ -1778,10 +1566,6 @@ window.__ModuleLoader__.load({
 
     const inject = ['uiConversation', 'sessions', 'slots']
 
-    /**
-     * Provide the library service and its bottom toast.
-     * @param ctx - browser root context.
-     */
     function apply(ctx) {
       const history = createService(ctx)
       const toast = createToastStore()

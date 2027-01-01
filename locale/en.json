@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Gooftoken UI",
-    "description": "Shared Web UI library for Gooftoken plugins: session-history adaptation and the bottom popup above the composer. Installing it alone changes nothing visible."
+    "description": "Shared UI foundation for Gooftoken plugins, providing consistent conversation-history rendering and bottom action toasts."
   }
 }

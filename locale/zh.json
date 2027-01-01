@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Gooftoken UI",
-    "description": "Gooftoken 插件共用的 Web UI 库：会话历史适配与输入框上方的浮层提示。单独安装没有可见效果。"
+    "description": "Gooftoken 系列 DeepSeek Harness 插件共用的界面基础，提供一致的对话历史显示与底部操作提示。"
   }
 }

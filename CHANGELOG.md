@@ -1,3 +1,7 @@
+## 0.1.9 (2027-01-01)
+
+This was a version bump only for dsh-gooftoken-ui to align it with other projects, there were no code changes.
+
 ## 0.1.8 (2027-01-01)
 
 ### 🩹 Fixes
